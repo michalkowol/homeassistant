@@ -445,10 +445,10 @@ automation:
         data:
           value: >
             {% if is_purge %}
-              530
+              550
             {% elif is_night %}
               {% if co2 > 700 %}
-                530
+                550
               {% elif co2 > 650 %}
                 450
               {% elif co2 > 600 %}
@@ -460,7 +460,7 @@ automation:
               {% endif %}
             {% else %}
               {% if co2 > 800 %}
-                530
+                550
               {% elif co2 > 750 %}
                 450
               {% elif co2 > 700 %}
@@ -485,6 +485,27 @@ automation:
       - action: button.press
         target:
           entity_id: button.wlacz_tryb_automatyczny
+
+  - id: ventilation_supply_throttled_notification
+    alias: "Ventilation - Supply Throttled Notification"
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.nawiew_dlawiony
+        to: "on"
+        for: "00:30:00"
+    action:
+      - action: notify.mobile_app_michal
+        data:
+          title: "⚠️ Ventilation supply throttled"
+          message: >
+            Supply fan runs at 100%, but the supply airflow is
+            {{ states('sensor.przeplyw_nawiewu') }} m³/h
+            of {{ states('sensor.nastawa_nawiewu_manual') }} m³/h.
+            Check the filters and the intake.
+          data:
+            tag: ventilation_supply_throttled
+            channel: ventilation
 
 zha:
   custom_quirks_path: config/custom_zha_quirks
@@ -646,6 +667,15 @@ mqtt:
       value_template: "{{ 'ON' if value_json.Values[40] > 0 else 'OFF' }}"
       device: *reqnet_device
 
+    - name: "Nawiew dławiony"
+      unique_id: reqnet_supply_throttled
+      state_topic: "B4:8A:0A:C7:01:12/CurrentWorkParametersResult"
+      device_class: problem
+      value_template: >
+        {% set v = value_json.Values %}
+        {{ 'ON' if v[10] == 8 and v[65] >= 100 and v[3] < 0.8 * v[5] else 'OFF' }}
+      device: *reqnet_device
+
   select:
     - name: "Bypass"
       unique_id: reqnet_bypass_mode
@@ -679,7 +709,7 @@ mqtt:
       unique_id: reqnet_manual_sync_set
       icon: mdi:fan-auto
       state_topic: "B4:8A:0A:C7:01:12/CurrentWorkParametersResult"
-      value_template: "{{ value_json.Values[6] }}"
+      value_template: "{{ value_json.Values[5] }}"
       command_topic: "B4:8A:0A:C7:01:12/ManualMode"
       command_template: >
         {
@@ -687,7 +717,7 @@ mqtt:
           "valueofairextraction": {{ value }}
         }
       min: 100
-      max: 530
+      max: 550
       step: 10
       qos: 1
       device: *reqnet_device
