@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="html-spec" content="1">
+  <title>Water leak sensors: critical leak alerts, offline and low battery alerts</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/global-components.js"></script>
+  <script defer src="assets/local-components.js"></script>
+</head>
+<body>
+<main>
+
+  <spec-header date="2026-12-01" status="implemented">
+    <h1>Water leak sensors: critical leak alerts, offline and low battery alerts</h1>
+    <p>Three new water leak sensors were added. They should trigger the same critical phone notifications as the basement sensor (<code>binary_sensor.water_leak_sensor</code>). All four sensors should also warn when they go offline or their battery runs low.</p>
+  </spec-header>
+
+  <section id="context">
+    <h2>Context</h2>
+    <p>The user added <code>binary_sensor.pralka</code> (washing machine), <code>binary_sensor.kotlownia</code> (boiler room) and <code>binary_sensor.zmywarka</code> (dishwasher), the same device type as <code>binary_sensor.water_leak_sensor</code>. Today only <code>binary_sensor.water_leak_sensor</code> sends critical alerts. A leak on any of the four sensors must send the same alert sequence, and the message must say which sensor fired. All four entity IDs are renamed to a common <code>water_leak_</code> prefix (<a href="#D3">D3</a>). The leak alerts are implemented. A sensor that goes offline or runs out of battery stops protecting silently, so the spec now also covers alerts for those cases (<a href="#D5">D5</a>).</p>
+  </section>
+
+  <section id="facts">
+    <h2>Facts</h2>
+    <ul>
+      <li>Automation <code>water_leak_critical_notifications</code> triggers on <code>binary_sensor.water_leak_sensor</code> to <code>on</code>, with <code>mode: restart</code>. <cite><code>configuration.yaml</code> lines 362-368</cite></li>
+      <li>It sends three <code>notify.notify</code> messages: immediately, after 5 minutes and after 30 minutes. Before each reminder it checks that the sensor is still <code>on</code>. <cite><code>configuration.yaml</code> lines 369-415</cite></li>
+      <li>Every message uses <code>ttl: 0</code>, <code>priority: high</code>, <code>channel: alarm_stream</code>, <code>tag: water_leak</code> and an iOS critical sound at volume 1.0. <cite><code>configuration.yaml</code> lines 370-415</cite></li>
+      <li>All existing notification texts are in English. <cite><code>configuration.yaml</code></cite></li>
+      <li>The new sensors are not referenced anywhere in the repo yet. <cite><code>grep pralka|kotlownia|zmywarka</code></cite></li>
+      <li><code>binary_sensor.water_leak_sensor</code> is in the basement. <cite>user</cite></li>
+      <li><code>binary_sensor.water_leak_sensor</code> is referenced 3 times in <code>water_leak_critical_notifications</code>. <cite><code>configuration.yaml</code> lines 367, 386, 404</cite></li>
+      <li>Zigbee devices run through ZHA. <cite><code>configuration.yaml</code>, <code>zha:</code> section</cite></li>
+      <li>Maintenance alerts (boiler, ventilation) use <code>notify.mobile_app_michal</code> with a <code>tag</code> and a <code>channel</code>, without critical sound. <cite><code>configuration.yaml</code> lines 331, 516</cite></li>
+      <li>No automation in the repo watches <code>unavailable</code> or battery levels. <cite><code>grep battery|unavailable configuration.yaml</code></cite></li>
+      <li>Changing an entity ID in the Home Assistant UI does not update YAML automations that reference the old ID. <cite>Home Assistant entity settings</cite></li>
+    </ul>
+  </section>
+
+  <section id="out-of-scope">
+    <h2>Out of scope</h2>
+    <ul>
+      <li>Clearing the notification when the sensor goes back to <code>off</code>.</li>
+      <li>Automatic actions such as closing a water valve.</li>
+      <li>Dashboard cards for the new sensors.</li>
+    </ul>
+  </section>
+
+  <section id="decisions">
+    <h2>Decision log</h2>
+
+    <spec-decision did="D1" round="1" from="Q1" amended-by="D3">
+      <p class="q">How to build the alert for the three new sensors (washing machine, boiler room, dishwasher)?</p>
+      <spec-option value="A" label="One automation" recommended chosen>Extend the existing one with 4 triggers with ids, <code>mode: parallel</code>, a separate tag per sensor. No duplication; a repeated leak on the same sensor during the reminders gives duplicate reminders.</spec-option>
+      <spec-option value="B" label="Copy per sensor">3 new automations copied 1:1, each with <code>mode: restart</code>. Behaviour identical to today, but about 180 lines of duplication.</spec-option>
+      <spec-option value="C" label="Script + 4 triggers">A script in <code>scripts.yaml</code> with fields (sensor, name) and 4 short automations. Less duplication than copies, but the logic lives in two files.</spec-option>
+      <p class="why">One place to change the alert sequence. <code>mode: parallel</code> keeps a leak on one sensor from cancelling the reminders of another, which <code>mode: restart</code> would do. Each reminder checks the sensor that fired (<code>trigger.entity_id</code>), and the tag is per sensor (e.g. <code>water_leak_pralka</code>), so alerts from different sensors do not replace each other on the phone. Duplicate reminders after an on-off-on flap of one sensor are acceptable.</p>
+    </spec-decision>
+
+    <spec-decision did="D2" round="1" from="Q2" amended-by="D4">
+      <p class="q">What should the notification text contain so it is clear which sensor detected water?</p>
+      <spec-option value="A" label="Location name in English" recommended chosen>E.g. "WATER LEAK DETECTED: Washing machine!", a label hard-coded per trigger, consistent with the existing English messages.</spec-option>
+      <spec-option value="B" label="Location name in Polish">E.g. "WYCIEK WODY: Pralka!", easier to read for the household, but mixes languages with the other notifications.</spec-option>
+      <spec-option value="C" label="Entity friendly_name">Text from <code>trigger.to_state.name</code>, no labels in YAML, but the text depends on names set in HA.</spec-option>
+      <p class="why">Labels per trigger id: <code>Washing machine</code>, <code>Boiler room</code>, <code>Dishwasher</code>. The location of <code>binary_sensor.water_leak_sensor</code> is unknown, so it keeps a generic label (<code>Water leak sensor</code>). The label goes into the message and the title of all three notifications.</p>
+    </spec-decision>
+
+    <spec-decision did="D3" round="2" amends="D1">
+      <p class="q">Which entity IDs should the leak sensors have?</p>
+      <spec-option value="A" label="English, water_leak_ prefix" recommended chosen><code>binary_sensor.water_leak_basement</code>, <code>binary_sensor.water_leak_washing_machine</code>, <code>binary_sensor.water_leak_boiler_room</code>, <code>binary_sensor.water_leak_dishwasher</code>. All leak sensors sit together in the entity list.</spec-option>
+      <spec-option value="B" label="Keep current IDs"><code>binary_sensor.water_leak_sensor</code>, <code>binary_sensor.pralka</code>, <code>binary_sensor.kotlownia</code>, <code>binary_sensor.zmywarka</code>. No rename, but mixed languages and no common prefix.</spec-option>
+      <p class="note">And what should binary_sensor.water_leak_sensor be called? It is in the basement.</p>
+      <p class="why">The new sensors are not referenced anywhere yet, so renaming now is free. The user renames all four in the Home Assistant UI (Settings → Devices &amp; services → Entities). The automation from <a href="#D1">D1</a> uses only the new IDs, and the per-sensor tags follow them: <code>water_leak_basement</code>, <code>water_leak_washing_machine</code>, <code>water_leak_boiler_room</code>, <code>water_leak_dishwasher</code>. The basement alert is broken between the rename and the deploy of the new automation, so both happen together, followed by an automation reload.</p>
+    </spec-decision>
+
+    <spec-decision did="D4" round="2" amends="D2">
+      <p class="q">Which label should the basement sensor use in notifications?</p>
+      <spec-option value="A" label="Basement" recommended chosen>Names the location like the other three labels.</spec-option>
+      <spec-option value="B" label="Water leak sensor">Generic label from <a href="#D2">D2</a>, used while the location was unknown.</spec-option>
+      <p class="why">The sensor is in the basement, so the generic label is no longer needed. Labels: <code>Basement</code>, <code>Washing machine</code>, <code>Boiler room</code>, <code>Dishwasher</code>.</p>
+    </spec-decision>
+
+    <spec-decision did="D5" round="2" topic="Sensor health">
+      <p class="q">Should alerts for sensors going unavailable or low battery be part of this spec?</p>
+      <spec-option value="A" label="Yes, add them to this spec" chosen>Removed from Out of scope. The leak alerts (D1-D4) are already implemented; the health alerts are added on top.</spec-option>
+      <spec-option value="B" label="No, keep them out of scope">Leak alerts only.</spec-option>
+      <p class="note">I would like you to also add alerts for sensors going unavailable or low battery to the spec.</p>
+      <p class="why">A sensor with a dead battery or lost Zigbee connection silently stops leak protection, so it needs its own alert. The same four sensors and labels from <a href="#D3">D3</a> and <a href="#D4">D4</a> are used.</p>
+    </spec-decision>
+
+    <spec-decision did="D6" round="2" from="Q3" topic="Sensor health">
+      <p class="q">Below which battery level should the alert fire?</p>
+      <spec-option value="A" label="20%" recommended chosen>Leaves weeks to months to replace the battery before the sensor dies.</spec-option>
+      <spec-option value="B" label="10%">Fewer early alerts, but less time to react; some sensors drop from 10% to 0% quickly.</spec-option>
+      <spec-option value="C" label="30%">Earliest warning, but batteries get replaced long before they are empty.</spec-option>
+      <p class="why">Battery alert fires when the battery entity of any of the four sensors drops below 20%. Enough time to buy and replace the battery.</p>
+    </spec-decision>
+
+    <spec-decision did="D7" round="2" from="Q4" topic="Sensor health">
+      <p class="q">How long must a sensor be <code>unavailable</code> before the alert fires?</p>
+      <spec-option value="A" label="30 minutes" recommended chosen>Skips short blips (e.g. a coordinator restart), still alerts the same day.</spec-option>
+      <spec-option value="B" label="Immediately">Fastest, but every short drop sends a notification.</spec-option>
+      <spec-option value="C" label="6 hours">Very quiet, but a dead sensor goes unnoticed for up to 12 hours in total.</spec-option>
+      <p class="why">Offline alert fires when a binary sensor from <a href="#D3">D3</a> has been <code>unavailable</code> for 30 minutes. Short blips such as a coordinator restart are skipped.</p>
+    </spec-decision>
+
+    <spec-decision did="D8" round="2" from="Q5" topic="Sensor health">
+      <p class="q">How loud should the offline and low battery alerts be?</p>
+      <spec-option value="A" label="Normal push" recommended chosen>Regular notification like the boiler and ventilation alerts. It does not break Do Not Disturb at night.</spec-option>
+      <spec-option value="B" label="Critical for offline, normal for battery">An offline sensor means no leak protection, so it gets the critical sound; low battery stays quiet.</spec-option>
+      <spec-option value="C" label="Critical for both">Same as leak alerts. Hard to miss, but a low battery wakes you up at night.</spec-option>
+      <p class="why">Offline and low battery alerts are regular push notifications without the critical sound and without <code>channel: alarm_stream</code>. They do not break Do Not Disturb.</p>
+    </spec-decision>
+
+    <spec-decision did="D9" round="2" from="Q6" topic="Sensor health">
+      <p class="q">Who gets the offline and low battery alerts?</p>
+      <spec-option value="A" label="notify.mobile_app_michal" recommended>Only the phone that gets other maintenance alerts (boiler, ventilation); whoever replaces batteries.</spec-option>
+      <spec-option value="B" label="notify.notify" chosen>Same target as the leak alerts, every configured phone.</spec-option>
+      <p class="why">Same target as the leak alerts, so every phone in the household knows that leak protection is degraded.</p>
+    </spec-decision>
+
+    <spec-decision did="D10" round="2" from="Q7" topic="Sensor health">
+      <p class="q">Should the alert repeat while the problem lasts?</p>
+      <spec-option value="A" label="Once per event" recommended>One notification when the sensor goes offline or drops below the threshold. The tag keeps one notification per sensor on the phone.</spec-option>
+      <spec-option value="B" label="Daily reminder" chosen>Repeats every day at a fixed time until fixed. Harder to forget, more code.</spec-option>
+      <p class="note">Daily reminder at 19:00 (if easier).</p>
+      <p class="why">First notification when the problem starts (after the delay from <a href="#D7">D7</a> for offline), then one reminder every day at 19:00 for every sensor that is still offline or below 20%. The reminder reuses the per-sensor tag, so the phone keeps one notification per sensor and problem.</p>
+    </spec-decision>
+
+    <spec-decision did="D11" round="2" from="Q8" topic="Sensor health">
+      <p class="q">How should the automation find the battery entity of each sensor?</p>
+      <spec-option value="A" label="Rename to sensor.water_leak_*_battery" recommended chosen>The user renames the 4 battery entities in HA, e.g. <code>sensor.water_leak_basement_battery</code>. Plain triggers, consistent with <a href="#D3">D3</a>.</spec-option>
+      <spec-option value="B" label="Look up via device template">A template finds the battery entity through <code>device_id()</code> and <code>device_entities()</code>. No rename, but a template trigger that is harder to read and debug.</spec-option>
+      <p class="why">The user renames the four battery entities in the HA UI to <code>sensor.water_leak_basement_battery</code>, <code>sensor.water_leak_washing_machine_battery</code>, <code>sensor.water_leak_boiler_room_battery</code> and <code>sensor.water_leak_dishwasher_battery</code>, together with the deploy. The automation uses plain state and numeric_state triggers on these IDs.</p>
+    </spec-decision>
+
+    <spec-decision did="D12" round="2" from="Q9" topic="Sensor health">
+      <p class="q">Should a notification be sent when the sensor is back online or the battery was replaced?</p>
+      <spec-option value="A" label="No, clear the alert" recommended chosen>The old notification is removed from the phone (<code>clear_notification</code> with the same tag). No extra noise.</spec-option>
+      <spec-option value="B" label="Yes, send 'back online'">Confirms the fix, one more notification per event.</spec-option>
+      <spec-option value="C" label="Nothing">The old notification stays until dismissed by hand.</spec-option>
+      <p class="why">When the sensor is available again, or the battery is back at or above 20%, the notification is removed with <code>message: clear_notification</code> and the same tag. Without a recovery message no extra notification arrives.</p>
+    </spec-decision>
+
+  </section>
+
+  <section id="prompt">
+    <h2>Prompt</h2>
+    <spec-prompt file=".agents/docs/specs/2026-12-01-water-leak-sensors-notifications.html"></spec-prompt>
+  </section>
+
+</main>
+</body>
+</html>
