@@ -147,6 +147,13 @@
       <spec-option value="B" label="Yes, an input_boolean on the dashboard">Easy to compare the noise with and without the pause.</spec-option>
       <p class="why">The automation can be turned off in the UI if needed.</p>
     </spec-decision>
+
+    <spec-decision did="D12" round="3" topic="Boiler pause">
+      <p class="q">How does the boiler come back if Home Assistant restarts during the pause?</p>
+      <spec-option value="A" label="Re-evaluate demand on Home Assistant start" recommended chosen>Add a <code>homeassistant</code> <code>start</code> trigger to <code>radiator_heating_pump_control</code>, so the boiler turns on 6 min after start if any valve or the underfloor pump is <code>on</code>.</spec-option>
+      <spec-option value="B" label="Do nothing">The boiler stays off until the next valve change, possibly for hours.</spec-option>
+      <p class="why">The pause turns the boiler off while there is demand, and a restart kills the 6 min delay that would turn it back on.</p>
+    </spec-decision>
   </section>
 
   <section id="prompt">

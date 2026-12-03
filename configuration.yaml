@@ -281,6 +281,8 @@ automation:
           - switch.listwa_dolna_switch_6
           - switch.listwa_dolna_switch_2
           - switch.listwa_gorna_switch_8
+      - platform: homeassistant
+        event: start
     variables:
       radiators:
         - switch.listwa_gorna_switch
@@ -301,7 +303,8 @@ automation:
               {% set open = radiators | select('is_state', 'on') | list | count %}
               {% set from = trigger.from_state.state if trigger.from_state else '' %}
               {% set to = trigger.to_state.state if trigger.to_state else '' %}
-              {{ trigger.entity_id in radiators
+              {{ trigger.platform == 'state'
+                 and trigger.entity_id in radiators
                  and ((from == 'off' and to == 'on' and open == 1)
                    or (from == 'on' and to == 'off' and open == 0)) }}
         then:
