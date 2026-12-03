@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="html-spec" content="1">
+  <title>Pipe noise when radiator valve actuators switch</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/global-components.js"></script>
+  <script defer src="assets/local-components.js"></script>
+</head>
+<body>
+<main>
+
+  <spec-header date="2026-12-03" status="implemented">
+    <h1>Pipe noise when radiator valve actuators switch</h1>
+    <p>When the boiler runs for underfloor heating and the number of open radiators changes from 0 to 1 or from 1 to 0, the pipes vibrate and "trumpet" while the thermoelectric actuator opens or closes. Solution: during the actuator travel on a 0↔1 transition the boiler (and with it the pump) is turned off (<a href="#D1">D1</a>).</p>
+  </spec-header>
+
+  <section id="context">
+    <h2>Context</h2>
+    <p>Underfloor heating and radiators share one boiler. When only underfloor heating calls for heat, the boiler runs and all radiator valves are closed. Every 0↔1 transition of open radiators makes the pipes vibrate with a "trumpet" sound while the thermoelectric actuator moves. Transitions with more than one open radiator are quiet (user report).</p>
+    <p>Hypothesis: the actuator moves the valve slowly (3-5 min). When it is the only open valve on the radiator circuit, the full pump differential pressure goes through the gap of an almost closed valve plug, which starts to vibrate. With 1↔2 radiators the second valve provides flow. The boiler pump is inside the boiler, so turning the boiler off removes the pressure during the actuator travel.</p>
+  </section>
+
+  <section id="facts">
+    <h2>Facts</h2>
+    <h3>Valves and thermostats</h3>
+    <ul>
+      <li>Every room is a <code>generic_thermostat</code> that switches a valve actuator on a Tuya 8ch strip directly. <cite><code>configuration.yaml</code> lines 79-195</cite></li>
+      <li>There are 9 thermostats. They have <code>cold_tolerance: 0.2</code>, <code>hot_tolerance: 0.5</code> and no <code>min_cycle_duration</code>. <cite><code>configuration.yaml</code> lines 79-195</cite></li>
+      <li>Radiator valves: <code>listwa_gorna_switch</code> (bedroom), <code>listwa_dolna_switch_5</code> (Zuzia), <code>listwa_gorna_switch_3</code> (Madzia), <code>listwa_dolna_switch_3</code> (Piotrek), <code>listwa_dolna_switch_8</code> (bathroom ground floor), <code>listwa_dolna_switch_4</code> (bathroom 1st floor), <code>listwa_dolna_switch_7</code> (bathroom 2nd floor), <code>listwa_gorna_switch_2</code> (office), <code>listwa_dolna_switch_6</code> (small guest room), <code>listwa_dolna_switch_2</code> (large guest room). <cite>user</cite></li>
+      <li><code>listwa_dolna_switch_7</code>, <code>_6</code> and <code>_2</code> have no thermostat in the configuration. <cite><code>configuration.yaml</code> lines 79-195</cite></li>
+      <li>The bathroom thermostats control a group of underfloor loop + radiator. Ground floor: <code>listwa_gorna_switch_6</code> + <code>listwa_dolna_switch_8</code>. 1st floor: <code>listwa_gorna_switch_7</code> + <code>listwa_dolna_switch_4</code>. Max 25°C. <cite><code>configuration.yaml</code> lines 65-77, 171-195</cite></li>
+      <li>Underfloor heating: valves <code>listwa_gorna_switch_4</code> (kitchen), <code>_5</code> (vestibule), <code>_6</code>, <code>_7</code> (bathrooms), underfloor pump <code>listwa_gorna_switch_8</code>. <cite><code>configuration.yaml</code> lines 55-62, 222-256</cite></li>
+    </ul>
+    <h3>Boiler</h3>
+    <ul>
+      <li>Automation <code>radiator_heating_pump_control</code> (<code>mode: restart</code>) turns on <code>listwa_dolna_switch</code> (boiler) 6 min after any radiator valve or the underfloor pump is <code>on</code>, and turns it off immediately when all of them are <code>off</code>. <cite><code>configuration.yaml</code> lines 258-320</cite></li>
+      <li>The underfloor pump starts 6 min after an underfloor valve opens, so the boiler starts about 12 min after underfloor demand. <cite><code>configuration.yaml</code> lines 222-256</cite></li>
+      <li>The 6 min delay was added so the actuators finish opening before the pump starts. <cite>commit <code>6ce5503</code></cite></li>
+      <li>The circulation pump is inside the boiler and does not run when the boiler is off (<code>listwa_dolna_switch</code> <code>off</code>). <cite>user</cite></li>
+    </ul>
+    <h3>Physics (assumptions)</h3>
+    <ul>
+      <li>NC thermoelectric actuators open in about 3 min and close (cool down) in about 4-5 min, so this is not classic water hammer but valve vibration at a small opening and high differential pressure. <cite>typical thermoelectric actuator datasheets</cite></li>
+      <li>The configuration assumes NC actuators (<code>on</code> = open). <cite><code>configuration.yaml</code>, thermostat <code>heater</code></cite></li>
+    </ul>
+  </section>
+
+  <section id="out-of-scope">
+    <h2>Out of scope</h2>
+    <ul>
+      <li>Changes to the heating curve and flow temperature.</li>
+      <li>Noise on the underfloor circuit.</li>
+      <li>Changes to the hydraulic installation (overflow valve, pump settings) and a bypass radiator, see <a href="#D1">D1</a> and <a href="#D6">D6</a>.</li>
+    </ul>
+  </section>
+
+  <section id="decisions">
+    <h2>Decision log</h2>
+
+    <spec-decision did="D1" round="1" from="Q1" topic="Direction">
+      <p class="q">Which way do we go?</p>
+      <spec-option value="D" label="Software now + hydraulics later" recommended>A bypass radiator in HA removes the symptom right away, and an overflow valve / pump settings remove the cause. Costs some heat in one room until the installer visits.</spec-option>
+      <spec-option value="A" label="Software only: bypass radiator">One chosen radiator is always open while the boiler runs, so the circuit never has 0 open valves. No changes to the installation, but that room gets extra heat.</spec-option>
+      <spec-option value="B" label="Software only: hold the last radiator">When the last radiator should close and underfloor heating is still running, it stays open until the boiler stops. Fixes only 1→0, 0→1 is still noisy and the room overheats.</spec-option>
+      <spec-option value="C" label="Hydraulics only">Overflow (differential) valve on the radiator circuit, lower pump speed / constant differential pressure mode. Removes the cause with no HA changes, but needs an installer.</spec-option>
+      <spec-option value="other" label="Other: pause the boiler on 0↔1" chosen>Turn off the boiler while the actuator moves.</spec-option>
+      <p class="note">I'd like you to turn off the boiler when we have a 0 -> 1 and 1 -> 0 transition. The boiler has a pump. When it is off, the pump does not run.</p>
+      <p class="why">The pump is inside the boiler, so turning the boiler off removes the differential pressure from the valve while the actuator moves. It removes the cause of the noise without extra heat in any room and without an installer. The cost is a short break in the underfloor supply.</p>
+    </spec-decision>
+
+    <spec-decision did="D2" round="1" from="Q5" topic="Thermostats">
+      <p class="q">Should we limit how often radiator valves switch?</p>
+      <spec-option value="A" label="Yes, 10 min" recommended chosen>The actuator needs a few minutes for a full stroke anyway, shorter cycles only jerk the valve.</spec-option>
+      <spec-option value="B" label="Yes, 20 min">Even fewer switches, bigger temperature swings.</spec-option>
+      <spec-option value="C" label="No">Only the 0.2 / 0.5°C hysteresis stays.</spec-option>
+      <p class="why">Fewer 0↔1 transitions mean fewer boiler pauses from <a href="#D1">D1</a>.</p>
+    </spec-decision>
+
+    <spec-decision did="D3" round="1" from="Q2" topic="Bypass" outcome="dropped">
+      <p class="q">Which radiator should be the bypass?</p>
+      <spec-option value="A" label="Bathroom 1st floor (listwa_dolna_switch_4)" recommended>Bathrooms have max 25°C and already heat with the radiator together with underfloor heating, so extra heat does not hurt there.</spec-option>
+      <spec-option value="B" label="Bathroom ground floor (listwa_dolna_switch_8)">As above, but the ground floor also has an underfloor loop on the same group (listwa_gorna_switch_6), so it overheats more easily.</spec-option>
+      <spec-option value="C" label="Radiator without a thermostat (listwa_dolna_switch_2/6/7)">These switches start the boiler but have no thermostat.</spec-option>
+      <p class="why">The bypass was not chosen in <a href="#D1">D1</a>.</p>
+    </spec-decision>
+
+    <spec-decision did="D4" round="1" from="Q3" topic="Bypass" outcome="dropped">
+      <p class="q">When is the bypass open?</p>
+      <spec-option value="A" label="Always when there is boiler demand" recommended>The bypass opens with the first valve and closes after the boiler stops.</spec-option>
+      <spec-option value="B" label="Only when no other radiator is open">Less extra heat, much more logic.</spec-option>
+      <p class="why">The bypass was not chosen in <a href="#D1">D1</a>.</p>
+    </spec-decision>
+
+    <spec-decision did="D5" round="1" from="Q4" topic="Bypass" outcome="dropped">
+      <p class="q">What if the bypass room overheats?</p>
+      <spec-option value="A" label="Safety limit" recommended>The bypass closes above a threshold.</spec-option>
+      <spec-option value="B" label="Ignore">The bypass is always open while the boiler runs.</spec-option>
+      <spec-option value="C" label="Rotate two bathrooms">The bypass moves to the other bathroom.</spec-option>
+      <p class="why">The bypass was not chosen in <a href="#D1">D1</a>.</p>
+    </spec-decision>
+
+    <spec-decision did="D6" round="1" from="Q6" topic="Hydraulics" outcome="out-of-scope">
+      <p class="q">What should the installer do?</p>
+      <spec-option value="A" label="Overflow (differential) valve on the radiator circuit" recommended>The standard fix for this problem.</spec-option>
+      <spec-option value="B" label="Lower pump speed / Δp-v mode" recommended>Lower differential pressure across an almost closed valve.</spec-option>
+      <spec-option value="C" label="Check valve presets and flow direction">A valve mounted against the flow vibrates when closing.</spec-option>
+      <spec-option value="D" label="Bleed the installation">Air amplifies noise.</spec-option>
+      <p class="why">Hydraulics were not chosen in <a href="#D1">D1</a>. Comes back if the boiler pause does not remove the noise.</p>
+    </spec-decision>
+
+    <spec-decision did="D7" round="2" from="Q7" topic="Boiler pause">
+      <p class="q">How long does the boiler stay off on a 0↔1 transition?</p>
+      <spec-option value="A" label="6 min for both directions" recommended chosen>Same as the current boiler start delay, which works and leaves margin for closing. One constant.</spec-option>
+      <spec-option value="B" label="4 min for both directions">Shorter break for underfloor heating, but closing may not fit.</spec-option>
+      <spec-option value="C" label="Separate: 0→1 4 min, 1→0 6 min">Matches actuator physics, two constants to maintain.</spec-option>
+      <p class="why">One proven value that covers the slower closing stroke.</p>
+    </spec-decision>
+
+    <spec-decision did="D8" round="2" from="Q8" topic="Boiler pause">
+      <p class="q">What if another valve changes during the pause?</p>
+      <spec-option value="A" label="Restart the pause on every change" recommended chosen>The boiler starts only when no actuator is moving. Works like the current <code>mode: restart</code>. A series of changes can keep the boiler off longer.</spec-option>
+      <spec-option value="B" label="New pause only on another 0↔1">A 1↔2 change does not extend the pause. Shorter stops, but logic with two timers.</spec-option>
+      <p class="why">Matches the existing <code>mode: restart</code> automation and keeps the logic simple.</p>
+    </spec-decision>
+
+    <spec-decision did="D9" round="2" from="Q9" topic="Boiler pause">
+      <p class="q">Should <code>listwa_dolna_switch_2</code>, <code>_6</code>, <code>_7</code> count as radiators?</p>
+      <spec-option value="A" label="Yes, count them" recommended chosen>If they are radiator valves, opening them also changes the 0↔1 state. Safer to count them.</spec-option>
+      <spec-option value="B" label="No, skip them">If they are unused outputs or something other than radiator valves.</spec-option>
+      <p class="note">Radiators: listwa_gorna_switch (Bedroom), listwa_dolna_switch_5 (Zuzia), listwa_gorna_switch_3 (Madzia), switch.listwa_dolna_switch_3 (Piotrek), switch.listwa_dolna_switch_8 (Bathroom (ground floor)), switch.listwa_dolna_switch_4 (Bathroom (1st floor)), switch.listwa_dolna_switch_7 (Bathroom (2nd floor)), switch.listwa_gorna_switch_2 (Office), switch.listwa_dolna_switch_6 (Guest room (small)), switch.listwa_dolna_switch_2 (Guest room (large))</p>
+      <p class="why">All 10 switches are radiator valves, so all of them define the "0 open radiators" state.</p>
+    </spec-decision>
+
+    <spec-decision did="D10" round="2" from="Q10" topic="Thermostats">
+      <p class="q">Which thermostats get <code>min_cycle_duration: 10 min</code>?</p>
+      <spec-option value="A" label="All 9" recommended chosen>One rule. Underfloor heating has high inertia, so 10 min does not hurt it.</spec-option>
+      <spec-option value="B" label="Only those with a radiator (5 rooms + 2 bathrooms)">Kitchen and vestibule stay unchanged.</spec-option>
+      <p class="why">One consistent rule for every thermostat.</p>
+    </spec-decision>
+
+    <spec-decision did="D11" round="2" from="Q11" topic="Boiler pause">
+      <p class="q">Should we add a switch to disable the pause?</p>
+      <spec-option value="A" label="No" recommended chosen>Fewer entities. Disabling means turning the automation off in the UI.</spec-option>
+      <spec-option value="B" label="Yes, an input_boolean on the dashboard">Easy to compare the noise with and without the pause.</spec-option>
+      <p class="why">The automation can be turned off in the UI if needed.</p>
+    </spec-decision>
+  </section>
+
+  <section id="prompt">
+    <h2>Prompt</h2>
+    <spec-prompt file=".agents/docs/specs/2026-12-03-radiator-valve-pipe-noise.html"></spec-prompt>
+  </section>
+
+</main>
+</body>
+</html>
