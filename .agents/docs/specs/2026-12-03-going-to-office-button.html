@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="html-spec" content="1">
+  <title>Going to office button</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/global-components.js"></script>
+  <script defer src="assets/local-components.js"></script>
+</head>
+<body>
+<main>
+
+  <spec-header date="2026-12-03" status="implemented">
+    <h1>Going to office button</h1>
+    <p>A heating dashboard button that sets only the office thermostat to 19°C when the user leaves for the office.</p>
+  </spec-header>
+
+  <section id="context">
+    <h2>Context</h2>
+    <p>On office days the home office does not need heating, but the rest of the house does. "Leaving home" lowers every room, so the user needs a button that lowers only the office.</p>
+  </section>
+
+  <section id="facts">
+    <h2>Facts</h2>
+    <ul>
+      <li>Heating buttons are <code>type: button</code> cards in the heating buttons grid. Each one calls a script with <code>perform-action</code>, has a <code>confirmation</code> text, <code>show_state: false</code> and <code>grid_options.columns: 6</code>. <cite><code>dashboards/heating.yaml</code> lines 35-91</cite></li>
+      <li>Each button has its own script in <code>scripts.yaml</code> with <code>alias</code>, <code>description</code>, <code>icon</code> and <code>mode: single</code>. <cite><code>scripts.yaml</code></cite></li>
+      <li><code>zuzia_home</code> is the closest pattern: one <code>climate.set_temperature</code> on one thermostat. <cite><code>scripts.yaml</code> lines 92-103, commit <code>8bb875b</code></cite></li>
+      <li>The office thermostat is <code>climate.office_thermostat</code>, range 15-23°C. <cite><code>configuration.yaml</code>, Office Thermostat</cite></li>
+      <li>"Back home" restores scheduled temperatures for all rooms, including the office. <cite><code>scripts.yaml</code>, <code>back_home</code></cite></li>
+    </ul>
+  </section>
+
+  <section id="out-of-scope">
+    <h2>Out of scope</h2>
+    <ul>
+      <li>Restoring the office temperature automatically. The scheduler or "Back home" does it.</li>
+      <li>Changing any other room.</li>
+    </ul>
+  </section>
+
+  <section id="decisions">
+    <h2>Decision log</h2>
+
+    <spec-decision did="D1" round="1" topic="Dashboard">
+      <p class="q">What label should the new button have?</p>
+      <spec-option value="A" label="Going to office" recommended chosen>Short label that matches the other buttons ("Leaving home", "Back home", "Zuzia home").</spec-option>
+      <spec-option value="B" label="Off to the office">Sounds more natural, but is longer.</spec-option>
+      <spec-option value="C" label="Office away">Shortest, but less clear.</spec-option>
+      <p class="why">Consistent with the existing button labels.</p>
+    </spec-decision>
+
+    <spec-decision did="D2" round="1" topic="Dashboard">
+      <p class="q">Which icon should the button have?</p>
+      <spec-option value="A" label="mdi:briefcase-outline" recommended chosen>A briefcase, clearly associated with work.</spec-option>
+      <spec-option value="B" label="mdi:office-building-outline">An office building. Less associated with the home office whose temperature is lowered.</spec-option>
+      <spec-option value="C" label="mdi:car">A car, meaning leaving. Easy to confuse with "Leaving home".</spec-option>
+      <p class="why">Clearly about work, distinct from the home icons.</p>
+    </spec-decision>
+  </section>
+
+  <section id="prompt">
+    <h2>Prompt</h2>
+    <spec-prompt file=".agents/docs/specs/2026-12-03-going-to-office-button.html"></spec-prompt>
+  </section>
+
+</main>
+</body>
+</html>

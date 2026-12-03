@@ -101,3 +101,15 @@ zuzia_home:
       data:
         temperature: 21
   mode: single
+
+going_to_office:
+  alias: Going To Office
+  description: Sets the office thermostat to 19°C
+  icon: mdi:briefcase-outline
+  sequence:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.office_thermostat
+      data:
+        temperature: 19
+  mode: single

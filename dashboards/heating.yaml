@@ -88,6 +88,17 @@ views:
                 text: Set Zuzia's room to 21°C?
             grid_options:
               columns: 6
+          - type: button
+            name: Going to office
+            icon: mdi:briefcase-outline
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.going_to_office
+              confirmation:
+                text: Set the office to 19°C?
+            grid_options:
+              columns: 6
         column_span: 4
       - type: grid
         cards:
