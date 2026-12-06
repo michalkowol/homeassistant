@@ -293,10 +293,9 @@ automation:
         - switch.listwa_dolna_switch_4
         - switch.listwa_dolna_switch_7
         - switch.listwa_gorna_switch_2
-        - switch.listwa_dolna_switch_6
-        - switch.listwa_dolna_switch_2
     action:
       # Pause the boiler (and its pump) while the only radiator actuator moves, otherwise the valve vibrates
+      # Guest rooms (listwa_dolna_switch_6, _2) are left out: their heads are throttled to 2/5, so they give little flow
       - if:
           - condition: template
             value_template: >

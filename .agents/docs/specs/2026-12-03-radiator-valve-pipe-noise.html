@@ -131,7 +131,7 @@
       <spec-option value="A" label="Yes, count them" recommended chosen>If they are radiator valves, opening them also changes the 0↔1 state. Safer to count them.</spec-option>
       <spec-option value="B" label="No, skip them">If they are unused outputs or something other than radiator valves.</spec-option>
       <p class="note">Radiators: listwa_gorna_switch (Bedroom), listwa_dolna_switch_5 (Zuzia), listwa_gorna_switch_3 (Madzia), switch.listwa_dolna_switch_3 (Piotrek), switch.listwa_dolna_switch_8 (Bathroom (ground floor)), switch.listwa_dolna_switch_4 (Bathroom (1st floor)), switch.listwa_dolna_switch_7 (Bathroom (2nd floor)), switch.listwa_gorna_switch_2 (Office), switch.listwa_dolna_switch_6 (Guest room (small)), switch.listwa_dolna_switch_2 (Guest room (large))</p>
-      <p class="why">All 10 switches are radiator valves, so all of them define the "0 open radiators" state.</p>
+      <p class="why">All 10 switches are radiator valves, so all of them define the "0 open radiators" state. Narrowed in <a href="#D13">D13</a>.</p>
     </spec-decision>
 
     <spec-decision did="D10" round="2" from="Q10" topic="Thermostats">
@@ -153,6 +153,14 @@
       <spec-option value="A" label="Re-evaluate demand on Home Assistant start" recommended chosen>Add a <code>homeassistant</code> <code>start</code> trigger to <code>radiator_heating_pump_control</code>, so the boiler turns on 6 min after start if any valve or the underfloor pump is <code>on</code>.</spec-option>
       <spec-option value="B" label="Do nothing">The boiler stays off until the next valve change, possibly for hours.</spec-option>
       <p class="why">The pause turns the boiler off while there is demand, and a restart kills the 6 min delay that would turn it back on.</p>
+    </spec-decision>
+
+    <spec-decision did="D13" round="4" topic="Boiler pause">
+      <p class="q">Should the guest room radiators (<code>listwa_dolna_switch_6</code>, <code>listwa_dolna_switch_2</code>) count toward the 0↔1 state?</p>
+      <spec-option value="A" label="No, leave them out of the count" chosen>Their thermostatic heads are often throttled to 2 (of 5), so an open guest room valve gives little flow and does not protect the next valve from vibrating. They still count as boiler demand.</spec-option>
+      <spec-option value="B" label="Yes, keep counting them">As in <a href="#D9">D9</a>.</spec-option>
+      <p class="note">I'd like switch.listwa_dolna_switch_6 and switch.listwa_dolna_switch_2 not to be taken into account, because they are often throttled to 2 (of 5).</p>
+      <p class="why">A throttled valve does not relieve the differential pressure, so the count of open radiators uses only the other 8 valves. Changes to <code>_6</code> and <code>_2</code> do not pause the boiler, but still restart the 6 min start delay (<a href="#D8">D8</a>).</p>
     </spec-decision>
   </section>
 
