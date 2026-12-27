@@ -1,9 +1,12 @@
 /*
  * html-spec global components
- * html-spec format 1
+ * html-spec format 2
  *
  * Copied into .agents/docs/specs/assets/ by /html-spec:init from michalkowol/ai-tools.
  * Do not edit in the project: changes are made in the plugin and installed by re-running the init.
+ *
+ * The page of a spec draft and of a decided spec. An implemented spec is a Markdown file (format 2);
+ * the page also keeps showing specs implemented in HTML (format 1).
  *
  * Light DOM custom elements (no shadow DOM), styled by style.css:
  *   <spec-header date status>                     title, date, status
@@ -11,6 +14,7 @@
  *     <spec-option value label [recommended]>     one answer option
  *   <spec-decision did round [from] [topic] [ticket] [superseded-by] [amended-by] [amends] [outcome]>
  *     <spec-option value label [recommended] [chosen]>  all options, chosen marked
+ *   <spec-decision did after-implementation="YYYY-MM-DD" …>  format 1 only: added after the implementation, <p class="choice"> instead of options
  *   <spec-prompt file>                            prompt to paste back into the session
  *
  * Load with <script defer src="..."> so all markup is parsed before upgrade.
@@ -164,7 +168,11 @@
       const amendedBy = this.getAttribute('amended-by');
       const amends = this.getAttribute('amends');
       const outcome = this.outcome;
-      const meta = [`Round ${this.getAttribute('round') || 1}`, from ? `from ${from}` : null].filter(Boolean).join(' · ');
+      // A decision added after the implementation shows that and its date instead of the round and the question.
+      const after = this.getAttribute('after-implementation');
+      const meta = (after != null
+        ? ['after implementation', after.trim()]
+        : [`Round ${this.getAttribute('round') || 1}`, from ? `from ${from}` : null]).filter(Boolean).join(' · ');
       this.prepend(h('div', { class: 'head' },
         h('span', { class: this.active ? 'tag positive' : 'tag' }, did || 'D?'),
         h('span', { class: 'eyebrow' }, meta),
@@ -272,14 +280,16 @@
         this._text.value = [
           `/html-spec Finalize ${file}`,
           '',
-          'No open questions are left. Translate the spec to English if needed, set the status to decided and update .agents/docs/INDEX.md.',
+          'No open questions are left. Translate this draft to English if needed, set its status to decided, keep it as HTML with the implementation prompt and update .agents/docs/INDEX.md.',
         ].join('\n');
         return;
       }
 
+      // A decided spec, or a spec implemented in HTML (format 1). A decided spec becomes Markdown at its implementation.
       const all = [...document.querySelectorAll('spec-decision')];
       const decisions = all.filter((d) => d.active);
       const undecided = all.filter((d) => d.outcome && !d.hasAttribute('superseded-by'));
+      const markdown = file.replace(/\.html$/, '.md');
       this._mode.textContent = 'Implementation prompt';
       this._text.value = [
         `Implement the spec ${file}.`,
@@ -289,7 +299,9 @@
         ...decisions.map((d) => `- ${d.summary}`),
         ...(undecided.length ? ['', 'Not decided (do not implement):', ...undecided.map((d) => `- ${d.summary}`)] : []),
         '',
-        'When done, set the spec status to implemented in the file and in .agents/docs/INDEX.md.',
+        `When done, follow "After implementation" in the html-spec skill: convert this HTML spec to Markdown (${markdown}) with the status implemented, delete the HTML and update .agents/docs/INDEX.md.`,
+        'For every deviation from a decision and every choice you had to make that no decision covers, add a decision marked "After implementation" with today\'s date to the Decision log, and list these decisions in your answer. Bug fixes and refactorings get no decision.',
+        `After that, when a change in this session no longer matches the spec, do not edit the spec until asked (/html-spec Update ${markdown}): end your answer with one sentence saying the spec needs an update.`,
       ].join('\n');
     }
 
