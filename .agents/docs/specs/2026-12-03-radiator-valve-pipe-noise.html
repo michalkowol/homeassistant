@@ -32,6 +32,7 @@
       <li>Radiator valves: <code>listwa_gorna_switch</code> (bedroom), <code>listwa_dolna_switch_5</code> (Zuzia), <code>listwa_gorna_switch_3</code> (Madzia), <code>listwa_dolna_switch_3</code> (Piotrek), <code>listwa_dolna_switch_8</code> (bathroom ground floor), <code>listwa_dolna_switch_4</code> (bathroom 1st floor), <code>listwa_dolna_switch_7</code> (bathroom 2nd floor), <code>listwa_gorna_switch_2</code> (office), <code>listwa_dolna_switch_6</code> (small guest room), <code>listwa_dolna_switch_2</code> (large guest room). <cite>user</cite></li>
       <li><code>listwa_dolna_switch_7</code>, <code>_6</code> and <code>_2</code> have no thermostat in the configuration. <cite><code>configuration.yaml</code> lines 79-195</cite></li>
       <li>The guest room radiator heads (<code>listwa_dolna_switch_6</code>, <code>listwa_dolna_switch_2</code>) are often throttled to 2 (of 5), so they give little flow when open. <cite>user</cite></li>
+      <li>The bathroom 2nd floor radiator head (<code>listwa_dolna_switch_7</code>) is often set to 2-3 (of 5). <cite>user</cite></li>
       <li>The bathroom thermostats control a group of underfloor loop + radiator. Ground floor: <code>listwa_gorna_switch_6</code> + <code>listwa_dolna_switch_8</code>. 1st floor: <code>listwa_gorna_switch_7</code> + <code>listwa_dolna_switch_4</code>. Max 25°C. <cite><code>configuration.yaml</code> lines 65-77, 171-195</cite></li>
       <li>Underfloor heating: valves <code>listwa_gorna_switch_4</code> (kitchen), <code>_5</code> (vestibule), <code>_6</code>, <code>_7</code> (bathrooms), underfloor pump <code>listwa_gorna_switch_8</code>. <cite><code>configuration.yaml</code> lines 55-62, 222-256</cite></li>
     </ul>
@@ -156,12 +157,20 @@
       <p class="why">The pause turns the boiler off while there is demand, and a restart kills the 6 min delay that would turn it back on.</p>
     </spec-decision>
 
-    <spec-decision did="D13" round="4" topic="Boiler pause">
+    <spec-decision did="D13" round="4" topic="Boiler pause" amended-by="D14">
       <p class="q">Should the guest room radiators (<code>listwa_dolna_switch_6</code>, <code>listwa_dolna_switch_2</code>) count toward the 0↔1 state?</p>
       <spec-option value="A" label="No, leave them out of the count" chosen>Their thermostatic heads are often throttled to 2 (of 5), so an open guest room valve gives little flow and does not protect the next valve from vibrating. They still count as boiler demand.</spec-option>
       <spec-option value="B" label="Yes, keep counting them">As in <a href="#D9">D9</a>.</spec-option>
       <p class="note">I'd like switch.listwa_dolna_switch_6 and switch.listwa_dolna_switch_2 not to be taken into account, because they are often throttled to 2 (of 5).</p>
       <p class="why">A throttled valve does not relieve the differential pressure, so the count of open radiators uses only the other 8 valves. Changes to <code>_6</code> and <code>_2</code> do not pause the boiler, but still restart the 6 min start delay (<a href="#D8">D8</a>).</p>
+    </spec-decision>
+
+    <spec-decision did="D14" round="5" topic="Boiler pause" amends="D13">
+      <p class="q">Should the bathroom 2nd floor radiator (<code>listwa_dolna_switch_7</code>) count toward the 0↔1 state?</p>
+      <spec-option value="A" label="No, leave it out of the count like the guest rooms" chosen>Its thermostatic head is often set to 2-3 (of 5), so an open valve gives little flow and does not protect the next valve from vibrating. It still counts as boiler demand.</spec-option>
+      <spec-option value="B" label="Yes, keep counting it">As in <a href="#D9">D9</a>.</spec-option>
+      <p class="note">Add switch.listwa_dolna_switch_7 to the radiators that are often set to 2-3.</p>
+      <p class="why">Same reason as <a href="#D13">D13</a>: a throttled valve does not relieve the differential pressure. The count of open radiators uses the remaining 7 valves. Changes to <code>_7</code> do not pause the boiler, but still restart the 6 min start delay (<a href="#D8">D8</a>).</p>
     </spec-decision>
   </section>
 

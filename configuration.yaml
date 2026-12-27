@@ -291,11 +291,10 @@ automation:
         - switch.listwa_dolna_switch_3
         - switch.listwa_dolna_switch_8
         - switch.listwa_dolna_switch_4
-        - switch.listwa_dolna_switch_7
         - switch.listwa_gorna_switch_2
     action:
       # Pause the boiler (and its pump) while the only radiator actuator moves, otherwise the valve vibrates
-      # Guest rooms (listwa_dolna_switch_6, _2) are left out: their heads are throttled to 2/5, so they give little flow
+      # Guest rooms (listwa_dolna_switch_6, _2) and bathroom 2nd floor (_7) are left out: their heads are throttled to 2-3/5, so they give little flow
       - if:
           - condition: template
             value_template: >
@@ -665,6 +664,80 @@ automation:
           data:
             tag: ventilation_supply_throttled
             channel: ventilation
+
+  - id: outside_shutters_button_control
+    alias: "Outside Shutters - Living Room Button Control"
+    # Queued so that a quick release is handled after the hold that started the movement
+    mode: queued
+    trigger:
+      - platform: event
+        id: open_press
+        event_type: zha_event
+        event_data: &shutter_button_1_press
+          device_ieee: "a4:c1:38:10:26:4a:ff:ff"
+          endpoint_id: 1
+          command: single
+      - platform: event
+        id: close_press
+        event_type: zha_event
+        event_data:
+          <<: *shutter_button_1_press
+          endpoint_id: 3
+      - platform: event
+        id: open_hold
+        event_type: zha_event
+        event_data:
+          <<: *shutter_button_1_press
+          command: hold
+      - platform: event
+        id: close_hold
+        event_type: zha_event
+        event_data:
+          <<: *shutter_button_1_press
+          endpoint_id: 3
+          command: hold
+      # The release is reported only as a Level Control stop (cluster 0x0008)
+      - platform: event
+        id: release
+        event_type: zha_event
+        event_data: &shutter_button_1_release
+          device_ieee: "a4:c1:38:10:26:4a:ff:ff"
+          endpoint_id: 1
+          cluster_id: 8
+          command: stop
+      - platform: event
+        id: release
+        event_type: zha_event
+        event_data:
+          <<: *shutter_button_1_release
+          endpoint_id: 3
+    action:
+      - choose:
+          # A short press while the shutters are moving stops them, whatever the direction
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ trigger.id == 'release'
+                     or (trigger.id in ['open_press', 'close_press']
+                         and states('cover.outside_shutters') in ['opening', 'closing']) }}
+            sequence:
+              - action: cover.stop_cover
+                target:
+                  entity_id: cover.outside_shutters
+          - conditions:
+              - condition: trigger
+                id: [open_press, open_hold]
+            sequence:
+              - action: cover.open_cover
+                target:
+                  entity_id: cover.outside_shutters
+          - conditions:
+              - condition: trigger
+                id: [close_press, close_hold]
+            sequence:
+              - action: cover.close_cover
+                target:
+                  entity_id: cover.outside_shutters
 
 zha:
   custom_quirks_path: config/custom_zha_quirks

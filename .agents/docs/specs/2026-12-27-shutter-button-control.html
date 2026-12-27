@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="html-spec" content="1">
+  <title>Outside shutters controlled by the living room button</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/global-components.js"></script>
+  <script defer src="assets/local-components.js"></script>
+</head>
+<body>
+<main>
+
+  <spec-header date="2026-12-27" status="implemented">
+    <h1>Outside shutters controlled by the living room button</h1>
+    <p>Buttons 1 and 3 of the SONOFF SNZB-01M open and close <code>cover.outside_shutters</code>: a short press runs the full travel, a hold moves the shutters only while the button is held.</p>
+  </spec-header>
+
+  <section id="context">
+    <h2>Context</h2>
+    <p>Two new Zigbee devices are paired with ZHA: a SONOFF MINI-ZBRBS shutter switch and a SONOFF SNZB-01M four-button remote. Nothing connects them yet. The user wants to control the shutters from the remote:</p>
+    <ul>
+      <li>short single press of button 1: open fully;</li>
+      <li>short single press of button 3: close fully;</li>
+      <li>hold button 1: open for as long as the button is held;</li>
+      <li>hold button 3: close for as long as the button is held.</li>
+    </ul>
+  </section>
+
+  <section id="facts">
+    <h2>Facts</h2>
+    <h3>Devices</h3>
+    <ul>
+      <li>Shutters: MINI-ZBRBS, firmware <code>0x00001005</code>, IEEE <code>6c:e4:a4:ff:fe:6c:58:80</code>, entity <code>cover.outside_shutters</code>. <cite>user</cite></li>
+      <li>Remote: SNZB-01M, firmware <code>0x00001100</code>, IEEE <code>a4:c1:38:10:26:4a:ff:ff</code>. Button 1 is <code>event.living_room_button_button_1</code>, button 3 is <code>event.living_room_button_button_3</code>. <cite>user</cite></li>
+    </ul>
+    <h3>Remote events</h3>
+    <ul>
+      <li>Button N reports on endpoint N, cluster <code>0xFC12</code>. The <code>zha_event</code> commands are <code>single</code>, <code>double</code>, <code>hold</code> and <code>triple</code>. <cite>zha-device-handlers, <code>zhaquirks/sonoff/snzb01m.py</code> (dev)</cite></li>
+      <li>Cluster <code>0xFC12</code> sends no release event. <cite>same file</cite></li>
+      <li>On firmware <code>0x00001100</code>, an 8 s hold of button 1 gave one <code>hold</code> while the button was still held, 24 <code>step</code> events on cluster <code>0x0008</code>, then one <code>stop</code> on cluster <code>0x0008</code> at the end of the hold. All came from endpoint 1. <cite>hardware test in Home Assistant 2026.12.0, <a href="https://github.com/zigpy/zha-device-handlers/issues/5815#issuecomment-7362455164">zha-device-handlers#5815</a></cite></li>
+      <li>That test covered button 1 only. The <code>stop</code> from button 3 is expected on endpoint 3 but is not confirmed. <cite><a href="https://github.com/zigpy/zha-device-handlers/pull/5889">zha-device-handlers#5889</a></cite></li>
+      <li>In the upstream dev branch the button event entities have single, double and triple press only. Adding the hold is an open pull request. <cite><code>snzb01m.py</code> (dev), <a href="https://github.com/zigpy/zha-device-handlers/pull/5889">zha-device-handlers#5889</a></cite></li>
+    </ul>
+    <h3>Shutters</h3>
+    <ul>
+      <li>ZHA sets the cover state to <code>opening</code> or <code>closing</code> after an open or close command when the reported position is not already at that end. A stop command clears it. <cite>zigpy/zha, <code>platforms/cover/__init__.py</code> (dev)</cite></li>
+      <li>One user got only 0% and 100% reported until the device was calibrated. Calibration starts from the "Configure cover limits" button in ZHA or by holding the device button for more than 10 s. <cite><a href="https://github.com/zigpy/zha-device-handlers/issues/4422">zha-device-handlers#4422</a>, <code>mini_zbrbs.py</code> (dev)</cite></li>
+      <li>One user saw opening and closing reported the wrong way round. The advice there was to swap the UP and DOWN wires. <cite><a href="https://github.com/zigpy/zha-device-handlers/issues/4422">zha-device-handlers#4422</a></cite></li>
+    </ul>
+    <h3>Repository</h3>
+    <ul>
+      <li>Automations are written in YAML with an <code>id</code>, an <code>alias</code> and a <code>mode</code>. No automation uses a cover or <code>zha_event</code> yet. <cite><code>configuration.yaml</code> lines 230-666</cite></li>
+    </ul>
+  </section>
+
+  <section id="design">
+    <h2>Design</h2>
+    <p>One automation in <code>configuration.yaml</code>, triggered by <code>zha_event</code> and filtered by the remote's <code>device_ieee</code>. All gestures use <code>zha_event</code>, not the event entities, because those entities do not cover the hold or the release.</p>
+    <table>
+      <tr><th>Gesture</th><th>Event</th><th>Action on <code>cover.outside_shutters</code></th></tr>
+      <tr><td>Short press 1</td><td><code>single</code>, endpoint 1</td><td><code>cover.stop_cover</code> if moving, otherwise <code>cover.open_cover</code></td></tr>
+      <tr><td>Short press 3</td><td><code>single</code>, endpoint 3</td><td><code>cover.stop_cover</code> if moving, otherwise <code>cover.close_cover</code></td></tr>
+      <tr><td>Hold 1</td><td><code>hold</code>, endpoint 1</td><td><code>cover.open_cover</code></td></tr>
+      <tr><td>Hold 3</td><td><code>hold</code>, endpoint 3</td><td><code>cover.close_cover</code></td></tr>
+      <tr><td>Release 1 or 3</td><td><code>stop</code>, cluster <code>0x0008</code> (<code>cluster_id: 8</code>), endpoint 1 or 3</td><td><code>cover.stop_cover</code></td></tr>
+    </table>
+    <ul>
+      <li>"Moving" means the cover state is <code>opening</code> or <code>closing</code>.</li>
+      <li>Use <code>mode: queued</code>, so a quick release is handled after the hold that started the movement and is never dropped.</li>
+      <li>Ignore the <code>step</code> events.</li>
+      <li>If a <code>stop</code> event is lost, the shutters run to the end of travel, the same as after a short press.</li>
+    </ul>
+    <h3>Checks on the device</h3>
+    <ul>
+      <li>Before deploying, listen to <code>zha_event</code> in Developer Tools and hold button 3. Confirm <code>hold</code> and then <code>stop</code> on endpoint 3. If <code>stop</code> does not arrive, hold-to-move cannot work for that button as designed: stop and return to this spec.</li>
+      <li>Confirm that a short press sends only <code>single</code>, without a <code>stop</code>.</li>
+      <li>Confirm that the shutters are calibrated and that open and close move them in the right direction.</li>
+    </ul>
+  </section>
+
+  <section id="out-of-scope">
+    <h2>Out of scope</h2>
+    <ul>
+      <li>Buttons 2 and 4, and double and triple presses.</li>
+      <li>Tilt control, schedules and dashboard cards for the shutters.</li>
+    </ul>
+  </section>
+
+  <section id="decisions">
+    <h2>Decision log</h2>
+
+    <spec-decision did="D1" round="1" from="Q1">
+      <p class="q">A short press of 1 or 3 starts the full travel. How should it be stopped halfway?</p>
+      <spec-option value="A" label="Button 2 = stop" recommended>A short press of button 2 always stops the shutters. Simple and independent of the reported state, but uses up button 2.</spec-option>
+      <spec-option value="B" label="Press 1 or 3 again" chosen>Pressing 1 or 3 during movement stops the shutters. Buttons 2 and 4 stay free, but it depends on ZHA reporting opening/closing correctly.</spec-option>
+      <spec-option value="C" label="No separate stop">Exactly as described in the request. Movement can only be interrupted by holding and releasing 1 or 3, or from Home Assistant.</spec-option>
+      <p class="why">Keeps buttons 2 and 4 free. Either button stops the movement, whatever its direction. The next press starts a new full travel.</p>
+    </spec-decision>
+
+    <spec-decision did="D2" round="1" from="Q2">
+      <p class="q">What is the entity_id of the shutters (MINI-ZBRBS) in Home Assistant?</p>
+      <spec-option value="A" label="Provide it at implementation">The spec records the entity_id as a missing value to fill in before the automation is deployed.</spec-option>
+      <spec-option value="B" label="cover.sonoff_mini_zbrbs">Likely default name, not verified.</spec-option>
+      <spec-option value="other" label="Other" chosen></spec-option>
+      <p class="note">cover.outside_shutters is the shutters, button 1 is event.living_room_button_button_1 and button 3 is event.living_room_button_button_3.</p>
+      <p class="why">The automation controls <code>cover.outside_shutters</code>. The event entities identify the buttons, but the triggers use <code>zha_event</code> from the same remote, because the hold and the release are only available there.</p>
+    </spec-decision>
+  </section>
+
+  <section id="prompt">
+    <h2>Prompt</h2>
+    <spec-prompt file=".agents/docs/specs/2026-12-27-shutter-button-control.html"></spec-prompt>
+  </section>
+
+</main>
+</body>
+</html>
