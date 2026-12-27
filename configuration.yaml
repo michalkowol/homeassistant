@@ -684,6 +684,19 @@ automation:
           <<: *shutter_button_1_press
           endpoint_id: 3
       - platform: event
+        id: open_double_press
+        event_type: zha_event
+        event_data:
+          <<: *shutter_button_1_press
+          command: double
+      - platform: event
+        id: close_double_press
+        event_type: zha_event
+        event_data:
+          <<: *shutter_button_1_press
+          endpoint_id: 3
+          command: double
+      - platform: event
         id: open_hold
         event_type: zha_event
         event_data:
@@ -713,7 +726,7 @@ automation:
           endpoint_id: 3
     action:
       - choose:
-          # A short press while the shutters are moving stops them, whatever the direction
+          # A single press while the shutters are moving stops them, whatever the direction
           - conditions:
               - condition: template
                 value_template: >
@@ -724,16 +737,29 @@ automation:
               - action: cover.stop_cover
                 target:
                   entity_id: cover.outside_shutters
+          # A single press adjusts the slat angle with a short motor pulse, the device has no tilt control
           - conditions:
               - condition: trigger
-                id: [open_press, open_hold]
+                id: [open_press, close_press]
+            sequence:
+              - action: "cover.{{ 'open' if trigger.id == 'open_press' else 'close' }}_cover"
+                target:
+                  entity_id: cover.outside_shutters
+              - delay:
+                  milliseconds: 500
+              - action: cover.stop_cover
+                target:
+                  entity_id: cover.outside_shutters
+          - conditions:
+              - condition: trigger
+                id: [open_double_press, open_hold]
             sequence:
               - action: cover.open_cover
                 target:
                   entity_id: cover.outside_shutters
           - conditions:
               - condition: trigger
-                id: [close_press, close_hold]
+                id: [close_double_press, close_hold]
             sequence:
               - action: cover.close_cover
                 target:

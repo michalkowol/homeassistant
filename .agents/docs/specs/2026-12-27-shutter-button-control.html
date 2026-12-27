@@ -14,18 +14,20 @@
 
   <spec-header date="2026-12-27" status="implemented">
     <h1>Outside shutters controlled by the living room button</h1>
-    <p>Buttons 1 and 3 of the SONOFF SNZB-01M open and close <code>cover.outside_shutters</code>: a short press runs the full travel, a hold moves the shutters only while the button is held.</p>
+    <p>Buttons 1 and 3 of the SONOFF SNZB-01M open and close <code>cover.outside_shutters</code>: a double press runs the full travel, a single press makes a small slat angle adjustment, a hold moves the shutters only while the button is held.</p>
   </spec-header>
 
   <section id="context">
     <h2>Context</h2>
-    <p>Two new Zigbee devices are paired with ZHA: a SONOFF MINI-ZBRBS shutter switch and a SONOFF SNZB-01M four-button remote. Nothing connects them yet. The user wants to control the shutters from the remote:</p>
+    <p>Two new Zigbee devices are paired with ZHA: a SONOFF MINI-ZBRBS shutter switch and a SONOFF SNZB-01M four-button remote. The user wants to control the shutters from the remote:</p>
     <ul>
-      <li>short single press of button 1: open fully;</li>
-      <li>short single press of button 3: close fully;</li>
+      <li>quick double press of button 1: open fully;</li>
+      <li>quick double press of button 3: close fully;</li>
+      <li>single press of button 1 or 3: a micro-adjustment in that direction, because these are facade shutters with an adjustable slat angle;</li>
       <li>hold button 1: open for as long as the button is held;</li>
       <li>hold button 3: close for as long as the button is held.</li>
     </ul>
+    <p>The first version, with the full travel on a single press, is implemented in the automation <code>outside_shutters_button_control</code>. Round 2 moves the full travel to the double press and gives the single press to the micro-adjustment.</p>
   </section>
 
   <section id="facts">
@@ -48,10 +50,13 @@
       <li>ZHA sets the cover state to <code>opening</code> or <code>closing</code> after an open or close command when the reported position is not already at that end. A stop command clears it. <cite>zigpy/zha, <code>platforms/cover/__init__.py</code> (dev)</cite></li>
       <li>One user got only 0% and 100% reported until the device was calibrated. Calibration starts from the "Configure cover limits" button in ZHA or by holding the device button for more than 10 s. <cite><a href="https://github.com/zigpy/zha-device-handlers/issues/4422">zha-device-handlers#4422</a>, <code>mini_zbrbs.py</code> (dev)</cite></li>
       <li>One user saw opening and closing reported the wrong way round. The advice there was to swap the UP and DOWN wires. <cite><a href="https://github.com/zigpy/zha-device-handlers/issues/4422">zha-device-handlers#4422</a></cite></li>
+      <li>There is no tilt control for this device. The ZHA quirk has no tilt code and Zigbee2MQTT exposes lift only. <cite><code>mini_zbrbs.py</code> (dev), zigbee-herdsman-converters <code>sonoff.ts</code></cite></li>
+      <li>One user with a lift and tilt shutter set the window covering type to tilt and lift. The write succeeded, but the device still reported Rollershade. <cite><a href="https://community.home-assistant.io/t/configuring-sonoff-zbrbs-as-venetian-blind/986726">Home Assistant community</a></cite></li>
+      <li>No source gives a minimum run time or confirms how accurate short open-then-stop movements are. <cite>same thread, SONOFF calibration guide</cite></li>
     </ul>
     <h3>Repository</h3>
     <ul>
-      <li>Automations are written in YAML with an <code>id</code>, an <code>alias</code> and a <code>mode</code>. No automation uses a cover or <code>zha_event</code> yet. <cite><code>configuration.yaml</code> lines 230-666</cite></li>
+      <li>Automations are written in YAML with an <code>id</code>, an <code>alias</code> and a <code>mode</code>. Only <code>outside_shutters_button_control</code> uses a cover or <code>zha_event</code>. <cite><code>configuration.yaml</code></cite></li>
     </ul>
   </section>
 
@@ -60,8 +65,10 @@
     <p>One automation in <code>configuration.yaml</code>, triggered by <code>zha_event</code> and filtered by the remote's <code>device_ieee</code>. All gestures use <code>zha_event</code>, not the event entities, because those entities do not cover the hold or the release.</p>
     <table>
       <tr><th>Gesture</th><th>Event</th><th>Action on <code>cover.outside_shutters</code></th></tr>
-      <tr><td>Short press 1</td><td><code>single</code>, endpoint 1</td><td><code>cover.stop_cover</code> if moving, otherwise <code>cover.open_cover</code></td></tr>
-      <tr><td>Short press 3</td><td><code>single</code>, endpoint 3</td><td><code>cover.stop_cover</code> if moving, otherwise <code>cover.close_cover</code></td></tr>
+      <tr><td>Single press 1</td><td><code>single</code>, endpoint 1</td><td><code>cover.stop_cover</code> if moving, otherwise a pulse: <code>cover.open_cover</code>, delay, <code>cover.stop_cover</code></td></tr>
+      <tr><td>Single press 3</td><td><code>single</code>, endpoint 3</td><td><code>cover.stop_cover</code> if moving, otherwise a pulse: <code>cover.close_cover</code>, delay, <code>cover.stop_cover</code></td></tr>
+      <tr><td>Double press 1</td><td><code>double</code>, endpoint 1</td><td><code>cover.open_cover</code>, also while moving</td></tr>
+      <tr><td>Double press 3</td><td><code>double</code>, endpoint 3</td><td><code>cover.close_cover</code>, also while moving</td></tr>
       <tr><td>Hold 1</td><td><code>hold</code>, endpoint 1</td><td><code>cover.open_cover</code></td></tr>
       <tr><td>Hold 3</td><td><code>hold</code>, endpoint 3</td><td><code>cover.close_cover</code></td></tr>
       <tr><td>Release 1 or 3</td><td><code>stop</code>, cluster <code>0x0008</code> (<code>cluster_id: 8</code>), endpoint 1 or 3</td><td><code>cover.stop_cover</code></td></tr>
@@ -69,13 +76,16 @@
     <ul>
       <li>"Moving" means the cover state is <code>opening</code> or <code>closing</code>.</li>
       <li>Use <code>mode: queued</code>, so a quick release is handled after the hold that started the movement and is never dropped.</li>
+      <li>The delay is a fixed 500 ms in the automation (<a href="#D5">D5</a>).</li>
+      <li>Because of <code>mode: queued</code>, quick single presses run as separate pulses one after another.</li>
       <li>Ignore the <code>step</code> events.</li>
-      <li>If a <code>stop</code> event is lost, the shutters run to the end of travel, the same as after a short press.</li>
+      <li>If a <code>stop</code> event is lost, the shutters run to the end of travel, the same as after a double press.</li>
     </ul>
     <h3>Checks on the device</h3>
     <ul>
       <li>Before deploying, listen to <code>zha_event</code> in Developer Tools and hold button 3. Confirm <code>hold</code> and then <code>stop</code> on endpoint 3. If <code>stop</code> does not arrive, hold-to-move cannot work for that button as designed: stop and return to this spec.</li>
-      <li>Confirm that a short press sends only <code>single</code>, without a <code>stop</code>.</li>
+      <li>Confirm that a single press sends only <code>single</code> and a double press only <code>double</code>, without a <code>stop</code> or an extra <code>single</code>.</li>
+      <li>Check the 500 ms pulse on the shutters and correct it in <code>configuration.yaml</code> if needed. Zigbee latency can make repeated pulses differ slightly.</li>
       <li>Confirm that the shutters are calibrated and that open and close move them in the right direction.</li>
     </ul>
   </section>
@@ -83,15 +93,16 @@
   <section id="out-of-scope">
     <h2>Out of scope</h2>
     <ul>
-      <li>Buttons 2 and 4, and double and triple presses.</li>
-      <li>Tilt control, schedules and dashboard cards for the shutters.</li>
+      <li>Buttons 2 and 4, and triple presses.</li>
+      <li>Setting an exact slat angle. The device does not report it.</li>
+      <li>Schedules and dashboard cards for the shutters.</li>
     </ul>
   </section>
 
   <section id="decisions">
     <h2>Decision log</h2>
 
-    <spec-decision did="D1" round="1" from="Q1">
+    <spec-decision did="D1" round="1" from="Q1" amended-by="D4">
       <p class="q">A short press of 1 or 3 starts the full travel. How should it be stopped halfway?</p>
       <spec-option value="A" label="Button 2 = stop" recommended>A short press of button 2 always stops the shutters. Simple and independent of the reported state, but uses up button 2.</spec-option>
       <spec-option value="B" label="Press 1 or 3 again" chosen>Pressing 1 or 3 during movement stops the shutters. Buttons 2 and 4 stay free, but it depends on ZHA reporting opening/closing correctly.</spec-option>
@@ -106,6 +117,29 @@
       <spec-option value="other" label="Other" chosen></spec-option>
       <p class="note">cover.outside_shutters is the shutters, button 1 is event.living_room_button_button_1 and button 3 is event.living_room_button_button_3.</p>
       <p class="why">The automation controls <code>cover.outside_shutters</code>. The event entities identify the buttons, but the triggers use <code>zha_event</code> from the same remote, because the hold and the release are only available there.</p>
+    </spec-decision>
+
+    <spec-decision did="D3" round="2" from="Q3" superseded-by="D5">
+      <p class="q">MINI-ZBRBS has no slat angle control in ZHA, so the micro-adjustment after a single press is a short motor run and a stop. How should its size be set?</p>
+      <spec-option value="A" label="Time from a slider, starting at 0.5 s" recommended chosen>A timed pulse from an input_number, adjustable in Home Assistant without editing YAML. Easy to tune the angle live, at the cost of one extra entity.</spec-option>
+      <spec-option value="B" label="Fixed 0.5 s in YAML">Simplest, no extra entity. Every correction needs a file edit and an automation reload.</spec-option>
+      <spec-option value="C" label="Position step of 1-2%">Uses cover.set_cover_position instead of time. Needs calibration and accurate position reports, and 1% may be too large a step for the slats.</spec-option>
+      <p class="why">The right pulse length depends on the motor and has to be found on the shutters, so it must be easy to change.</p>
+    </spec-decision>
+
+    <spec-decision did="D4" round="2" from="Q4" amends="D1">
+      <p class="q">What should a single press of 1 or 3 do while the shutters are in full travel after a double press?</p>
+      <spec-option value="A" label="Stop the shutters" recommended chosen>As now: either button stops the movement and the next press makes a micro-adjustment. A double press during movement starts the full travel in the chosen direction.</spec-option>
+      <spec-option value="B" label="Stop and make a micro-adjustment">One press stops and corrects the angle in the button's direction at once. Faster, but a plain stop always changes the angle too.</spec-option>
+      <spec-option value="C" label="Ignore">The full travel always runs to the end. It can only be interrupted by holding and releasing 1 or 3, or from Home Assistant.</spec-option>
+      <p class="why">Keeps the stop from <a href="#D1">D1</a>. What changes is the gesture that starts the full travel (double press) and what the next single press does (micro-adjustment).</p>
+    </spec-decision>
+
+    <spec-decision did="D5" round="3">
+      <p class="q">Can everything stay in <code>configuration.yaml</code> without adding <code>input_number.outside_shutters_pulse_duration</code>?</p>
+      <spec-option value="A" label="Yes, fixed 500 ms in the automation" recommended chosen>No extra entity and no value to set by hand after the deployment. Every correction needs a file edit and an automation reload.</spec-option>
+      <spec-option value="B" label="No, keep the slider">As in <a href="#D3">D3</a>.</spec-option>
+      <p class="why">The duration is tuned once and then stays the same, so a separate entity is not needed.</p>
     </spec-decision>
   </section>
 
