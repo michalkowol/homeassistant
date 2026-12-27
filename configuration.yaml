@@ -667,7 +667,7 @@ automation:
 
   - id: outside_shutters_button_control
     alias: "Outside Shutters - Living Room Button Control"
-    # Queued so that a quick release is handled after the hold that started the movement
+    # Queued so that a press during a pulse is handled after the pulse
     mode: queued
     trigger:
       - platform: event
@@ -684,19 +684,6 @@ automation:
           <<: *shutter_button_1_press
           endpoint_id: 3
       - platform: event
-        id: open_double_press
-        event_type: zha_event
-        event_data:
-          <<: *shutter_button_1_press
-          command: double
-      - platform: event
-        id: close_double_press
-        event_type: zha_event
-        event_data:
-          <<: *shutter_button_1_press
-          endpoint_id: 3
-          command: double
-      - platform: event
         id: open_hold
         event_type: zha_event
         event_data:
@@ -709,30 +696,14 @@ automation:
           <<: *shutter_button_1_press
           endpoint_id: 3
           command: hold
-      # The release is reported only as a Level Control stop (cluster 0x0008)
-      - platform: event
-        id: release
-        event_type: zha_event
-        event_data: &shutter_button_1_release
-          device_ieee: "a4:c1:38:10:26:4a:ff:ff"
-          endpoint_id: 1
-          cluster_id: 8
-          command: stop
-      - platform: event
-        id: release
-        event_type: zha_event
-        event_data:
-          <<: *shutter_button_1_release
-          endpoint_id: 3
     action:
       - choose:
           # A single press while the shutters are moving stops them, whatever the direction
           - conditions:
               - condition: template
                 value_template: >
-                  {{ trigger.id == 'release'
-                     or (trigger.id in ['open_press', 'close_press']
-                         and states('cover.outside_shutters') in ['opening', 'closing']) }}
+                  {{ trigger.id in ['open_press', 'close_press']
+                     and states('cover.outside_shutters') in ['opening', 'closing'] }}
             sequence:
               - action: cover.stop_cover
                 target:
@@ -746,20 +717,21 @@ automation:
                 target:
                   entity_id: cover.outside_shutters
               - delay:
-                  milliseconds: 500
+                  milliseconds: 300
               - action: cover.stop_cover
                 target:
                   entity_id: cover.outside_shutters
+          # A hold runs the full travel, the release is ignored on purpose
           - conditions:
               - condition: trigger
-                id: [open_double_press, open_hold]
+                id: open_hold
             sequence:
               - action: cover.open_cover
                 target:
                   entity_id: cover.outside_shutters
           - conditions:
               - condition: trigger
-                id: [close_double_press, close_hold]
+                id: close_hold
             sequence:
               - action: cover.close_cover
                 target:

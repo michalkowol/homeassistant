@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="html-spec" content="2">
+  <title>Wybór żaluzji 1-5 i sterowanie wszystkimi z pilota SNZB-01M</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/global-components.js"></script>
+</head>
+<body>
+<main>
+
+  <spec-header date="2026-12-28" status="draft">
+    <h1>Wybór żaluzji 1-5 i sterowanie wszystkimi z pilota SNZB-01M</h1>
+    <p>Przyciski 2 i 4 wybierają żaluzję, którą sterują przyciski 1 i 3. Przytrzymanie 2 otwiera wszystkie żaluzje, a przytrzymanie 4 zamyka wszystkie oprócz żaluzji nr 2 przy wyjściu na taras.</p>
+  </spec-header>
+
+  <section id="questions">
+    <h2>Open questions</h2>
+
+    <spec-question qid="Q1" round="1" topic="Encje">
+      <h3>Jakie entity_id mają żaluzje 1-5?</h3>
+      <p>W konfiguracji jest tylko <code>cover.outside_shutters</code>. Numer decyduje o kolejności wybierania, a nr 2 to wyjście na taras.</p>
+      <spec-option value="A" label="cover.outside_shutters_1 do _5" recommended>Zmieniasz nazwy encji w Home Assistant według numerów, także obecnej <code>cover.outside_shutters</code>. Numer widać w nazwie, ale trzeba zmienić nazwy pięciu encji.</spec-option>
+      <spec-option value="B" label="Własna lista w notatce">Wpisz w notatce 5 entity_id w kolejności od 1 do 5. Nazwy zostają takie, jakie są.</spec-option>
+    </spec-question>
+
+    <spec-question qid="Q2" round="1" topic="Wybór">
+      <h3>Gdzie zapamiętać wybraną żaluzję?</h3>
+      <p>Pilot nie pamięta wyboru, więc musi go trzymać Home Assistant.</p>
+      <spec-option value="A" label="input_select w configuration.yaml" recommended>Ma wbudowane „następna” i „poprzednia” z przejściem w kółko, a wybór widać w Home Assistant. Dochodzi jedna encja pomocnicza.</spec-option>
+      <spec-option value="B" label="input_number 1-5">Też jedna encja, ale przejście 5 → 1 i 1 → 5 trzeba liczyć w szablonie.</spec-option>
+    </spec-question>
+
+    <spec-question qid="Q3" round="1" topic="Wybór">
+      <h3>Co dzieje się z wyborem po chwili bez używania pilota?</h3>
+      <p>Pilot nie ma wyświetlacza, więc po przerwie nie widać, która żaluzja jest wybrana.</p>
+      <spec-option value="A" label="Wraca do żaluzji 1 po 5 minutach" recommended>Zawsze zaczynasz liczyć od 1, a wybór tarasu nie zostaje przypadkiem na później. Dłuższa praca z jedną żaluzją wymaga ponownego wyboru.</spec-option>
+      <spec-option value="B" label="Zostaje ostatnia wybrana">Wygodne, gdy zwykle sterujesz tą samą żaluzją. Łatwo zapomnieć, która jest wybrana, i zamknąć wyjście na taras.</spec-option>
+    </spec-question>
+
+    <spec-question qid="Q4" round="1" topic="Wybór">
+      <h3>Jak pokazać, która żaluzja została wybrana?</h3>
+      <spec-option value="A" label="Tylko w Home Assistant" recommended>Bez dodatkowych ruchów. Przy pilocie liczysz kliknięcia od znanej pozycji.</spec-option>
+      <spec-option value="B" label="Wybrana żaluzja drga">Krótki ruch w górę i w dół po każdym wyborze. Od razu widać wybór, ale lamele mogą nie wrócić dokładnie do tego samego kąta, a silniki pracują przy każdym kliknięciu.</spec-option>
+      <spec-option value="C" label="Powiadomienie na telefon">Nazwa żaluzji przychodzi na telefon. Dokładne, ale trzeba na niego spojrzeć.</spec-option>
+    </spec-question>
+
+    <spec-question qid="Q5" round="1" topic="Wybór">
+      <h3>Co robi szybkie podwójne lub potrójne kliknięcie 2 i 4?</h3>
+      <p>Pilot zgłasza szybkie kliknięcia jako jedno <code>double</code> lub <code>triple</code>, a nie kilka <code>single</code>.</p>
+      <spec-option value="A" label="Przesuwa wybór o 2 lub 3" recommended>Szybkie przeklikiwanie działa tak, jak się spodziewasz.</spec-option>
+      <spec-option value="B" label="Nic">Tak samo jak przy przyciskach 1 i 3. Między kliknięciami trzeba robić przerwę.</spec-option>
+    </spec-question>
+
+    <spec-question qid="Q6" round="1" topic="Stop">
+      <h3>Jak zatrzymać ruch wszystkich żaluzji?</h3>
+      <p>Teraz klik 1 lub 3 zatrzymuje żaluzję, gdy jest w ruchu.</p>
+      <spec-option value="A" label="Klik 1 lub 3 zatrzymuje wszystkie, które się ruszają" recommended>Jeden klik zawsze zatrzymuje ruch, niezależnie od wyboru. Mikroruch jest możliwy dopiero, gdy wszystkie stoją.</spec-option>
+      <spec-option value="B" label="Klik 1 lub 3 zatrzymuje tylko wybraną">Można regulować jedną żaluzję, gdy inne jadą. Pozostałych nie da się szybko zatrzymać z pilota.</spec-option>
+    </spec-question>
+  </section>
+
+  <section id="prompt">
+    <h2>Prompt</h2>
+    <spec-prompt file=".agents/docs/specs/2026-12-28-shutter-selection-buttons.html"></spec-prompt>
+  </section>
+
+  <section id="context">
+    <h2>Context</h2>
+    <p>Przyciski 1 i 3 pilota SNZB-01M sterują jedną żaluzją według specu <a href="2026-12-27-shutter-button-control.md">Outside shutters controlled by the living room button</a>. Użytkownik chce sterować pięcioma żaluzjami z tego samego pilota:</p>
+    <ul>
+      <li>klik 2: następna żaluzja, w kółko;</li>
+      <li>klik 4: poprzednia żaluzja, w kółko;</li>
+      <li>przytrzymanie 2: wszystkie w górę;</li>
+      <li>przytrzymanie 4: wszystkie oprócz nr 2 w dół. Tam jest wyjście na taras, więc jej zamknięcie wymaga wybrania tej żaluzji.</li>
+    </ul>
+    <p>Gesty przycisków 1 i 3 zostają bez zmian, ale dotyczą wybranej żaluzji.</p>
+  </section>
+
+  <section id="facts">
+    <h2>Facts</h2>
+    <ul>
+      <li>Automatyzacja <code>outside_shutters_button_control</code> obsługuje <code>single</code> i <code>hold</code> przycisków 1 i 3, tylko dla <code>cover.outside_shutters</code>. Przyciski 2 i 4 są wolne. <cite><code>configuration.yaml</code></cite></li>
+      <li>Przycisk N zgłasza się na endpoincie N, a polecenia to <code>single</code>, <code>double</code>, <code>triple</code> i <code>hold</code>. <cite>zha-device-handlers, <code>zhaquirks/sonoff/snzb01m.py</code> (dev)</cite></li>
+      <li>Znane jest jedno urządzenie MINI-ZBRBS i jedna encja żaluzji. Pozostałych czterech nie ma w repo. <cite><a href="2026-12-27-shutter-button-control.md">spec przycisków 1 i 3</a>, <code>configuration.yaml</code></cite></li>
+      <li>Żaluzje są numerowane od 1 do 5, a nr 2 to wyjście na taras. <cite>użytkownik; liczba 5 wynika z pytania o przełącznik 1-5</cite></li>
+      <li>SNZB-01M nie ma wyświetlacza. <cite>użytkownik szukał przełącznika z wyświetlaczem i wybrał ten pilot</cite></li>
+    </ul>
+  </section>
+
+  <section id="design">
+    <h2>Design</h2>
+    <table>
+      <tr><th>Gest</th><th>Działanie</th></tr>
+      <tr><td>Klik 1 / 3</td><td>stop w trakcie ruchu, na postoju mikroruch 300 ms wybranej żaluzji w górę / w dół</td></tr>
+      <tr><td>Przytrzymanie 1 / 3</td><td>pełne otwarcie / zamknięcie wybranej żaluzji, także nr 2</td></tr>
+      <tr><td>Klik 2 / 4</td><td>następna / poprzednia żaluzja: 5 → 1 i 1 → 5</td></tr>
+      <tr><td>Przytrzymanie 2</td><td>pełne otwarcie żaluzji 1-5</td></tr>
+      <tr><td>Przytrzymanie 4</td><td>pełne zamknięcie żaluzji 1, 3, 4 i 5</td></tr>
+    </table>
+    <p>Przytrzymanie 2 i 4 nie zmienia wybranej żaluzji.</p>
+  </section>
+
+  <section id="out-of-scope">
+    <h2>Out of scope</h2>
+    <ul>
+      <li>Parowanie i kalibracja pozostałych żaluzji.</li>
+      <li>Harmonogramy i karty na dashboardzie.</li>
+      <li>Czujnik otwarcia drzwi tarasowych.</li>
+    </ul>
+  </section>
+
+  <section id="decisions">
+    <h2>Decision log</h2>
+  </section>
+
+</main>
+</body>
+</html>
